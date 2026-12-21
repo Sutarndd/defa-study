@@ -1,0 +1,45 @@
+name: Sync study progress from GitHub
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  sync:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, '德法进度同步 ')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forward the saved answer record
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, json, gzip, base64, re, urllib.request, urllib.error
+          from pathlib import Path
+          issue = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["issue"]
+          uid = issue["title"].removeprefix("德法进度同步 ")
+          assert re.fullmatch(r"[a-f0-9-]{36}", uid)
+          body = issue["body"].strip()
+          raw = gzip.decompress(base64.b64decode(body, validate=True)) if not body.startswith("{") else body.encode()
+          assert len(raw) <= 100000 and json.loads(raw)["id"] == uid
+          url = "https://sutarn-defa-study.sutarndd.chatgpt.site/api/progress"
+          req = urllib.request.Request(url, data=raw, headers={"Origin":"https://sutarndd.github.io","Content-Type":"application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=25) as res: cloud, ok = json.load(res), True
+          except urllib.error.HTTPError as e:
+              if e.code != 409: raise
+              cloud, ok = json.load(e), False
+          path = Path("progress-receipts") / (uid + ".json")
+          path.parent.mkdir(exist_ok=True)
+          path.write_text(json.dumps({"ok":ok,"data":cloud}, ensure_ascii=False))
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add progress-receipts/
+          git diff --cached --quiet || git commit -m "Confirm study progress transfer"
+          git pull --rebase
+          git push
+          gh issue close "$(jq -r .issue.number "$GITHUB_EVENT_PATH")"
