@@ -35,10 +35,13 @@ jobs:
           path = Path("progress-receipts") / (uid + ".json")
           path.parent.mkdir(exist_ok=True)
           path.write_text(json.dumps({"ok":ok,"data":cloud}, ensure_ascii=False))
+          mirror = Path("progress-backup.json")
+          if not mirror.exists() or json.loads(mirror.read_text())["revision"] < cloud["revision"]:
+              mirror.write_text(json.dumps(cloud, ensure_ascii=False))
           PY
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add progress-receipts/
+          git add progress-receipts/ progress-backup.json
           git diff --cached --quiet || git commit -m "Confirm study progress transfer"
           git pull --rebase
           git push
