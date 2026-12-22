@@ -11,6 +11,10 @@
 .page-heading h1{margin:0}
 #studyRange:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;color:var(--green);font-size:15px;font-weight:600}
 #studyRange label{flex:none}
+#studyRange:not([hidden]){flex-wrap:wrap;max-width:100%}
+#judgeSetting:not([hidden]){flex:0 0 100%;text-align:right;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer}
+@media(max-width:600px){#judgeSetting:not([hidden]){text-align:left}}
+@media(max-width:365px){#judgeSetting:not([hidden]){flex-basis:auto}}
 #studyScope{width:auto;max-width:100%;min-width:0;min-height:44px;margin:0;flex:1;color:var(--ink);font-size:16px;font-weight:500}
 @media(max-width:600px){.page-heading{flex-direction:column;align-items:stretch}#studyScope{width:0;padding-inline:6px}}
 @media(max-width:365px){#studyRange:not([hidden]){align-items:stretch;flex-direction:column;gap:4px}#studyScope{width:100%}}
@@ -19,6 +23,7 @@
   <div id="studyRange" hidden>
     <label for="studyScope">学习范围</label>
     <select id="studyScope" onchange="changeStudyScope(this.value)"></select>
+    <label id="judgeSetting" hidden><input id="judgeUnique" type="checkbox" onchange="toggleJudgeDuplicates(this.checked)"> 判断题去重</label>
   </div>
 </div><div class="syncbar"><span id="notice" role="status" aria-live="polite"></span><button type="button" onclick="sync()">立即同步</button></div><div id="transfer" hidden><p id="transferInfo"></p><button type="button" onclick="prepareRelay()">通过 GitHub 提交本机进度</button><div id="relayForm"></div></div><div id="view"></div></main>
 <script>
@@ -30,7 +35,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const button=(label,act,cls='',disabled=false)=>'<button class="'+cls+'" onclick="'+act+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
 function render(){const m=state.mode;
   $('studyRange').hidden=m!==0;
-  if(m===0)$('studyScope').value=state.study.scope||'all';
+  if(m===0)renderStudyRange();
   $('nav').innerHTML=names.map((n,i)=>button(n,'go('+i+')',m===i?'active':'')).join('');$('title').textContent=['逐题学习','自我测验','错题复习'][m];if(m===0)question(true);else if(m===1){state.quiz?question(false):setup()}else{state.review?reviewCard():ranking()}save()}
 function go(m){state.mode=m;render();window.scrollTo(0,0)}
 const chk=(text,val,act)=>'<label class="setting"><input type="checkbox" '+(val?'checked':'')+' onchange="'+act+'"> '+text+'</label>';
@@ -44,16 +49,58 @@ function session(order,mix){return {order,index:0,mix,opts:[],selected:[],graded
 function startQuiz(){const c=state.config,order=ids.filter(i=>c.type==='all'||(bank[i].t===Number(c.type)&&(c.type!=='1'||!c.partialMulti||matchesMultiFilter(bank[i]))));state.quiz=session(c.random?shuffle(order):order,c.mix);render()}
 function current(){return state.mode===1?state.quiz:state.review}
 // Retain the original question IDs for navigation, grading and synced progress.
+function judgmentIds(answer, unique){
+  const seen=new Set();
+  return ids.filter(i=>{
+    const q=bank[i];
+    if(q.t!==2||q.o[q.a[0]]!==answer)return false;
+    if(!unique)return true;
+    const key=q.q.replace(/[^\p{L}\p{N}_]/gu,'');
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
 const studyScopes = new Map([
   ['all',     ['全部题型', ids]],
   ['noFull',  ['全部题型 · 排除全选', ids.filter(i=>bank[i].a.length<bank[i].o.length)]],
   ['multi',   ['全部多选题', ids.filter(i=>bank[i].t===1)]],
   ['two',     ['多选 · 选 2 项', ids.filter(i=>matchesMultiFilter(bank[i]) && bank[i].a.length===2)]],
   ['three',   ['多选 · 选 3 项', ids.filter(i=>matchesMultiFilter(bank[i]) && bank[i].a.length===3)]],
-  ['partial', ['多选 · 选 2 或 3 项', ids.filter(i=>matchesMultiFilter(bank[i]))]]
+  ['partial', ['多选 · 选 2 或 3 项', ids.filter(i=>matchesMultiFilter(bank[i]))]],
+  ['judgeFalse', ['判断题 · 答案为错误', judgmentIds('错误',true)]],
+  ['judgeTrue', ['判断题 · 答案为正确', judgmentIds('正确',true)]],
+  ['judgeFalseFull', ['判断题 · 答案为错误', judgmentIds('错误',false)]],
+  ['judgeTrueFull', ['判断题 · 答案为正确', judgmentIds('正确',false)]]
 ]);
+const judgePairs=[['judgeFalse','judgeFalseFull'],['judgeTrue','judgeTrueFull']];
+const judgeOptions=new Map();
 for(const [value,[label,list]] of studyScopes){
-  $('studyScope').add(new Option(label+'（'+list.length+' 题）',value));
+  if(judgePairs.some(([,full])=>full===value))continue;
+  const option=new Option(label+'（'+list.length+' 题）',value);
+  if(judgePairs.some(([unique])=>unique===value))judgeOptions.set(value,option);
+  $('studyScope').add(option);
+}
+function renderStudyRange(){
+  const scope=state.study.scope||'all';
+  const pair=judgePairs.find(keys=>keys.includes(scope));
+  const full=pair?scope===pair[1]:state.study.keepJudgeDuplicates===true;
+  for(const [unique,all] of judgePairs){
+    const value=full?all:unique;
+    const option=judgeOptions.get(unique);
+    const [label,list]=studyScopes.get(value);
+    option.value=value;
+    option.text=label+'（'+list.length+' 题）';
+  }
+  $('studyScope').value=scope;
+  $('judgeSetting').hidden=!pair;
+  $('judgeUnique').checked=!full;
+}
+function toggleJudgeDuplicates(unique){
+  const pair=judgePairs.find(keys=>keys.includes(state.study.scope));
+  if(!pair)return;
+  state.study.keepJudgeDuplicates=!unique;
+  changeStudyScope(pair[unique?0:1]);
 }
 function changeStudyScope(scope){
   const s=state.study, previous=s.scope||'all';
