@@ -130,18 +130,21 @@ function studyOrder(random){
 function move(delta){if(state.mode===1){nextQuiz();return}const s=state.mode===0?state.study:current();s.index=Math.max(0,Math.min(s.order.length,s.index+delta));if(state.mode!==0){s.opts=[];s.selected=[];s.graded=false}render();window.scrollTo(0,0)}
 function finish(){const s=current();if(s&&!s.done&&confirm('现在结束本轮练习？已作答的错题次数会保留。')){s.done=true;render()}}
 function leave(){if(state.mode===1)state.quiz=null;else state.review=null;render()}
+function markedOptions(q){
+  return '<h3>全部选项</h3><div class="study-options">'+q.o.map((text,i)=>{
+    const good=q.a.includes(i);
+    const letter=q.t===2?'':'<span class="letter">'+String.fromCharCode(65+i)+'</span>';
+    const mark=good?'<b class="check" role="img" aria-label="正确答案">✓</b>':'';
+    return '<div class="'+(good?'answer':'option')+'">'+letter+'<span>'+esc(text)+'</span>'+mark+'</div>';
+  }).join('')+'</div>';
+}
 function question(study){const s=study?state.study:current(),rev=state.mode===2,total=s.order.length;
 if(s.index>=total||s.done){layout('<h2>'+ (study?'本轮学习已完成':'本轮练习已结束')+'</h2>'+(study?'':'<p>已答 '+answeredCount(s)+' 题，答对 '+s.right+' 题。</p>')+(study?button('进入测验','go(1)','primary')+' '+button('再学一轮','studyOrder(state.study.random)'):button(rev?'返回排行榜':'返回测验设置','leave()','primary')+(!rev?' '+button('查看错题','go(2)'):'')),bankInfo());return}
 const id=s.order[s.index],q=bank[id],indices=q.o.map((_,i)=>i);if(!study&&!s.opts.length)s.opts=s.mix?shuffle(indices):indices;
 let body='<div class="meta"><span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span><small>'+(s.index+1)+' / '+total+'</small></div><div class="track"><i style="width:'+((s.index+1)/total*100)+'%"></i></div><h2>'+esc(q.q)+'</h2>';
 if(study){
   if(s.show){
-    body+='<h3>全部选项</h3><div class="study-options">'+q.o.map((text,i)=>{
-      const good=q.a.includes(i);
-      const letter=q.t===2?'':'<span class="letter">'+String.fromCharCode(65+i)+'</span>';
-      const mark=good?'<b class="check" role="img" aria-label="正确答案">✓</b>':'';
-      return '<div class="'+(good?'answer':'option')+'">'+letter+'<span>'+esc(text)+'</span>'+mark+'</div>';
-    }).join('')+'</div>';
+    body+=markedOptions(q);
   }else{
     body+='<h3>正确答案</h3>'+q.a.map(i=>'<div class="answer"><b>✓</b><span>'+esc(q.o[i])+'</span></div>').join('');
   }
@@ -223,8 +226,7 @@ function reviewCard(){
   const s=state.review,id=s.order[s.index],q=bank[id];
   if(!q||s.done){state.review=null;ranking();return}
   state.viewed??={};state.viewed[id]=true;
-  const answers=q.a.map(i=>'<div class="answer"><b>✓</b><span>'+esc(q.o[i])+'</span></div>').join('');
-  layout('<span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span><h2>'+esc(q.q)+'</h2><h3>正确答案</h3>'+answers+(q.note?'<p class="note">'+esc(q.note)+'</p>':'')+
+  layout('<span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span><h2>'+esc(q.q)+'</h2>'+markedOptions(q)+(q.note?'<p class="note">'+esc(q.note)+'</p>':'')+
     '<div class="actions">'+button(s.marked?'已记录':'仍然答错','markAgain()','',s.marked)+button(s.index+1<s.order.length?'下一题':'返回排行榜','advanceReview()','primary')+'</div>',
     '<h3>复习记录</h3><p>累计错误 '+state.wrong[id]+' 次<br>二次错误 '+(state.second?.[id]||0)+' 次</p>'+button('返回列表','leave()'))
 }
