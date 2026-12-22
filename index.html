@@ -13,10 +13,13 @@ function render(){const m=state.mode;$('nav').innerHTML=names.map((n,i)=>button(
 function go(m){state.mode=m;render();window.scrollTo(0,0)}
 const chk=(text,val,act)=>'<label class="setting"><input type="checkbox" '+(val?'checked':'')+' onchange="'+act+'"> '+text+'</label>';
 function layout(content,side){$('view').innerHTML='<div class="layout"><section class="card">'+content+'</section><aside>'+side+'</aside></div>'}
-function setup(){const c=state.config;layout('<div class="setup"><h3>开始一轮测验</h3><label class="setting">练习范围<select onchange="state.config.type=this.value;render()">'+['全部题型',...types].map((v,i)=>{const k=i===0?'all':String(i-1);return '<option value="'+k+'" '+(c.type===k?'selected':'')+'>'+v+'</option>'}).join('')+'</select></label>'+chk('随机题序',c.random,'state.config.random=this.checked;save()')+chk('打乱选项顺序',c.mix,'state.config.mix=this.checked;save()')+button('开始测验','startQuiz()','primary')+'</div>',bankInfo())}
+function matchesMultiFilter(q){
+  return q.t===1 && (q.a.length===2 || q.a.length===3) && q.a.length<q.o.length;
+}
+function setup(){const c=state.config;layout('<div class="setup"><h3>开始一轮测验</h3><label class="setting">练习范围<select onchange="state.config.type=this.value;render()">'+['全部题型',...types].map((v,i)=>{const k=i===0?'all':String(i-1);return '<option value="'+k+'" '+(c.type===k?'selected':'')+'>'+v+'</option>'}).join('')+'</select></label>'+(c.type==='1'?chk('只练有 2 或 3 个正确选项的题（排除全选）',c.partialMulti,'state.config.partialMulti=this.checked;render()'):'')+chk('随机题序',c.random,'state.config.random=this.checked;save()')+chk('打乱选项顺序',c.mix,'state.config.mix=this.checked;save()')+button('开始测验','startQuiz()','primary')+'</div>',bankInfo())}
 function bankInfo(){return '<h3>题库概览</h3>'+types.map((t,i)=>'<div class="line"><span>'+t+'</span><b>'+bank.filter(q=>q.t===i).length+' 题</b></div>').join('')}
 function session(order,mix){return {order,index:0,mix,opts:[],selected:[],graded:false,right:0,done:false}}
-function startQuiz(){const c=state.config,order=ids.filter(i=>c.type==='all'||bank[i].t===Number(c.type));state.quiz=session(c.random?shuffle(order):order,c.mix);render()}
+function startQuiz(){const c=state.config,order=ids.filter(i=>c.type==='all'||(bank[i].t===Number(c.type)&&(c.type!=='1'||!c.partialMulti||matchesMultiFilter(bank[i]))));state.quiz=session(c.random?shuffle(order):order,c.mix);render()}
 function current(){return state.mode===1?state.quiz:state.review}
 function studyOrder(random){const s=state.study;s.random=random;s.order=random?shuffle(ids):ids;s.index=0;render()}
 function move(delta){if(state.mode===1){nextQuiz();return}const s=state.mode===0?state.study:current();s.index=Math.max(0,Math.min(s.order.length,s.index+delta));if(state.mode!==0){s.opts=[];s.selected=[];s.graded=false}render();window.scrollTo(0,0)}
@@ -278,3 +281,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPendin
 setInterval(()=>{if(!document.hidden&&!busy)sync()},10000);
 
 </script></html>
+
