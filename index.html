@@ -1,4 +1,7 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>德法自习室 · 思想道德与法治</title><style>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#173e35">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#132e28">
+<title>德法自习室 · 思想道德与法治</title><style>
 :root{--ink:#183b35;--green:#155c4b;--line:#d7dfd7;--soft:#eef4eb;--muted:#62746b}*{box-sizing:border-box}body{margin:0;background:#f6f6ee;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#173e35;color:#fff;padding:16px max(5vw,calc((100% - 1060px)/2));display:flex;align-items:center;gap:12px}header b{font-size:20px;white-space:nowrap}header small{margin-left:auto;color:#dbebda}header svg{width:30px;height:30px}main{max-width:1100px;margin:auto;padding:36px 20px}nav{display:flex;gap:8px;border-bottom:1px solid var(--line);margin-bottom:24px}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button{background:white;border:1px solid var(--line);border-radius:9px;padding:9px 17px;font-weight:600}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d19a40;outline-offset:2px}nav button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent;padding:10px 24px}nav .active{color:var(--green);border-color:var(--green)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 254px;gap:22px;align-items:start}.card,aside{background:#fff;border:1px solid var(--line);border-radius:16px}.card{padding:clamp(20px,4vw,42px);box-shadow:0 4px 22px #183b3508}aside{padding:22px;background:#fafbf6}h1{font-size:clamp(28px,4vw,40px);line-height:1.25;letter-spacing:-.04em;margin:0 0 14px}h2{font:600 clamp(20px,2.4vw,26px)/1.68 "Songti SC","STSong",serif;margin:22px 0;overflow-wrap:anywhere}h3{margin:0 0 16px;font-size:17px}small,.muted{color:var(--muted);font-size:14px}.meta,.actions,.line{display:flex;justify-content:space-between;align-items:center;gap:10px}.tag{background:var(--soft);color:var(--green);border-radius:6px;padding:3px 10px;font-size:14px;font-weight:650}.track{height:4px;background:#e5ebe2;margin:14px 0;border-radius:4px;overflow:hidden}.track i{display:block;height:100%;background:#7caa78}.answer,.option{padding:13px 15px;border:1px solid var(--line);border-radius:10px;margin:9px 0;width:100%;text-align:left;display:flex;align-items:baseline;gap:12px;overflow-wrap:anywhere}.answer{background:#edf5e8;border-color:#c4d7bd}.answer b{color:var(--green)}.option{font-weight:450}.option:disabled{opacity:1}.option.sel{border-color:#286953;background:#edf5ee}.option.bad{background:#fcf0ed;border-color:#d6aaa0}.option.good{background:#edf5e8;border-color:#91b58b}.letter{font:bold 14px/26px monospace;background:#f4f5ef;text-align:center;min-width:26px;border-radius:6px}.actions{border-top:1px solid var(--line);margin-top:25px;padding-top:18px}.primary{background:var(--green);border-color:var(--green);color:white}.setting{display:block;margin:15px 0;font-size:14px}select,input[type=number]{background:white;border:1px solid var(--line);border-radius:7px;padding:8px;max-width:100%}select{width:100%;margin-top:5px}input[type=checkbox]{accent-color:var(--green);width:17px;height:17px;vertical-align:middle}.rank{display:flex;text-align:left;gap:12px;width:100%;align-items:baseline;margin:8px 0;font-weight:normal}.rank span{flex:1}.rank strong{white-space:nowrap;color:#944b32}.center{padding:18px 0}.note{color:#87521e}.saved{font-size:13px;color:var(--muted);margin-top:14px}.syncbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:14px}.syncbar button{flex:none}#notice{color:#945320}.setup{max-width:470px}.setup .primary{margin-top:12px}
 @media(max-width:760px){main{padding:22px 14px}.layout{grid-template-columns:1fr;gap:14px}header{padding:13px 18px}nav{margin-bottom:15px}nav button{flex:1}.card{padding:20px}aside{padding:16px}.setting{margin:10px 0}.rank{padding:10px}.actions button{min-height:44px}}
 .study-options .option{color:#424a48;background:#fff}
@@ -25,6 +28,54 @@
 #studyScope{width:auto;max-width:100%;min-width:0;min-height:44px;margin:0;flex:1;color:var(--ink);font-size:16px;font-weight:500}
 @media(max-width:600px){.page-heading{flex-direction:column;align-items:stretch}#studyScope{width:0;padding-inline:6px}}
 @media(max-width:365px){#studyRange:not([hidden]){align-items:stretch;flex-direction:column;gap:4px}#studyScope{width:100%}}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #e5eee9;
+    --muted: #acc1b9;
+    --green: #89dfb9;
+    --soft: #203e34;
+    --line: #3b514b;
+    --surface: #192522;
+    --control: #202f2b;
+    --on-green: #0d3025;
+    --correct: #a2edc4;
+    --correct-border: #538d72;
+  }
+  body {background: #101816}
+  header {background: #132e28; color: var(--ink)}
+  .card {background: var(--surface); box-shadow: 0 4px 22px #0002}
+  aside {background: #16211f}
+  button, select, input[type=number], textarea {
+    background: var(--control);
+    border-color: #546e66;
+    color: var(--ink);
+  }
+  button:focus-visible, input:focus-visible, select:focus-visible {outline-color: #ffd18a}
+  #reviewModes:not([hidden]), .track {background: #30433e}
+  .track i {background: var(--green)}
+  .primary, #reviewModes button[aria-pressed=true], .study-options .answer .letter {
+    background: var(--green);
+    border-color: var(--green);
+    color: var(--on-green);
+  }
+  .letter, .study-options .option .letter {background: #30433e}
+  .study-options .option {color: #c9d8d2; background: var(--surface)}
+  .option.sel {background: #1d3648; border-color: #80bade; color: #c2e7ff}
+  .option.sel .letter {background: #284e65}
+  .answer, .study-options .answer, .option.good {
+    background: #193b2d;
+    border-color: var(--correct-border);
+    color: var(--correct);
+  }
+  .option.good .letter {background: #27583f}
+  .option.bad {background: #452828; border-color: #bc726e; color: #ffbfb5}
+  .option.bad .letter {background: #653933}
+  .option:disabled {-webkit-text-fill-color: currentColor}
+  .rank strong {color: #ffbfb5}
+  .note, #notice {color: #efc28a}
+  #relayForm a {color: var(--green)}
+}
 </style><header><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#d5eabe" stroke-width="2"><path d="M3 6q7-2 13 3 6-5 13-3v19q-7-2-13 2-6-4-13-2zM16 9v18"/></svg><b>德法自习室</b><small>思想道德与法治</small></header><main><nav aria-label="练习模式" id="nav"></nav><div class="page-heading">
   <h1 id="title"></h1>
   <div id="reviewModes" role="group" aria-label="复习方式" hidden></div>
