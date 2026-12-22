@@ -9,6 +9,13 @@
 .study-options .check{margin-left:auto}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .page-heading h1{margin:0}
+#reviewModes:not([hidden]){display:flex;gap:4px;padding:4px;background:#e6ece3;border-radius:12px}
+#reviewModes button{flex:1;white-space:nowrap;border:0;color:var(--muted);background:transparent;font-size:15px;padding:9px 15px;min-height:42px}
+#reviewModes button[aria-pressed=true]{background:var(--green);color:#fff}
+#cardJump{width:0;min-width:0;flex:1}
+.card-record{border-top:1px solid var(--line);margin-top:20px}
+.card-record button{width:100%;min-height:44px}
+@media(max-width:365px){#reviewModes button{padding-inline:6px}}
 #studyRange:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;color:var(--green);font-size:15px;font-weight:600}
 #studyRange label{flex:none}
 #studyRange:not([hidden]){flex-wrap:wrap;max-width:100%}
@@ -20,6 +27,7 @@
 @media(max-width:365px){#studyRange:not([hidden]){align-items:stretch;flex-direction:column;gap:4px}#studyScope{width:100%}}
 </style><header><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#d5eabe" stroke-width="2"><path d="M3 6q7-2 13 3 6-5 13-3v19q-7-2-13 2-6-4-13-2zM16 9v18"/></svg><b>德法自习室</b><small>思想道德与法治</small></header><main><nav aria-label="练习模式" id="nav"></nav><div class="page-heading">
   <h1 id="title"></h1>
+  <div id="reviewModes" role="group" aria-label="复习方式" hidden></div>
   <div id="studyRange" hidden>
     <label for="studyScope">学习范围</label>
     <select id="studyScope" onchange="changeStudyScope(this.value)"></select>
@@ -35,8 +43,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const button=(label,act,cls='',disabled=false)=>'<button class="'+cls+'" onclick="'+act+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
 function render(){const m=state.mode;
   $('studyRange').hidden=m!==0;
+  $('reviewModes').hidden=m!==2;
   if(m===0)renderStudyRange();
-  $('nav').innerHTML=names.map((n,i)=>button(n,'go('+i+')',m===i?'active':'')).join('');$('title').textContent=['逐题学习','自我测验','错题复习'][m];if(m===0)question(true);else if(m===1){state.quiz?question(false):setup()}else{state.review?reviewCard():ranking()}save()}
+  $('nav').innerHTML=names.map((n,i)=>button(n,'go('+i+')',m===i?'active':'')).join('');$('title').textContent=['逐题学习','自我测验','错题复习'][m];if(m===0)question(true);else if(m===1){state.quiz?question(false):setup()}else renderReview();save()}
 function go(m){state.mode=m;render();window.scrollTo(0,0)}
 const chk=(text,val,act)=>'<label class="setting"><input type="checkbox" '+(val?'checked':'')+' onchange="'+act+'"> '+text+'</label>';
 function layout(content,side){$('view').innerHTML='<div class="layout"><section class="card">'+content+'</section><aside>'+side+'</aside></div>'}
@@ -159,7 +168,8 @@ function jumpTo(){const n=Number($('jump').value);if(Number.isInteger(n)&&n>=1&&
 function correct(q,s){return s.selected.length===q.a.length&&q.a.every(i=>s.selected.includes(i))}
 function pick(i){const s=current();if(s.graded)return;const q=bank[s.order[s.index]];if(q.t===1){s.selected=s.selected.includes(i)?s.selected.filter(v=>v!==i):[...s.selected,i];render()}else{s.selected=[i];grade()}}
 function grade(){const s=current();if(s.graded||!s.selected.length)return;const id=s.order[s.index];s.graded=true;if(correct(bank[id],s))s.right++;else {state.wrong[id]=(state.wrong[id]||0)+1;if(state.viewed?.[id])addSecond(id)}render()}
-function ranked(){return Object.keys(state.wrong).map(Number).sort((a,b)=>state.wrong[b]-state.wrong[a]||a-b)}
+function wrongIds(){return ids.filter(id=>state.wrong[id]>0)}
+function ranked(){return wrongIds().sort((a,b)=>state.wrong[b]-state.wrong[a]||a-b)}
 function ensureQuiz(s){
   if(s.answers)return;
   s.answers={};
@@ -203,7 +213,81 @@ function exitQuiz(){
   render();window.scrollTo(0,0);
 }
 function addSecond(id){state.second??={};state.second[id]=(state.second[id]||0)+1}
+function renderReview(){
+  const s=state.cards;
+  const list=wrongIds();
+  const active=!!s?.active && list.length>0;
+  $('reviewModes').innerHTML=
+    '<button type="button" aria-pressed="'+!active+'" onclick="showRanking()">错题排行榜</button>'+
+    '<button type="button" aria-pressed="'+active+'" onclick="showCards()" '+(list.length?'':'disabled')+'>卡片复习</button>';
+  if(!active){
+    if(state.review)reviewCard();
+    else ranking();
+    return;
+  }
+  // Keep the current round stable as counts change. New mistakes join at the end.
+  const present=new Set(s.order);
+  const added=list.filter(id=>!present.has(id));
+  if(added.length)s.order.push(...(s.random?shuffle(added):added));
+  if(s.index>=s.order.length){
+    layout('<h2>本轮复习完成</h2><p>本轮共 '+s.order.length+' 道错题。</p>'+
+      '<div class="actions">'+button('返回排行榜','showRanking()')+button('再复习一轮','startCards(state.cards.random)','primary')+'</div>',
+      '<h3>复习记录</h3><p>本轮标记“仍然答错” '+Object.keys(s.recorded).length+' 道</p>');
+    return;
+  }
+  const id=s.order[s.index], q=bank[id];
+  state.viewed??={};state.viewed[id]=true;
+  const total=s.order.length, pos=s.index+1;
+  const content='<div class="meta"><span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span>'+
+    '<small aria-live="polite">'+pos+' / '+total+'</small></div>'+
+    '<div class="track"><i style="width:'+(pos/total*100)+'%"></i></div>'+
+    reviewContent(q)+
+    '<div class="actions">'+button('上一题','stepCard(-1)','',s.index===0)+
+    button(pos===total?'完成本轮':'下一题 →','stepCard(1)','primary')+'</div>';
+  const side='<h3>卡片复习</h3><p class="muted">共 '+total+' 道错题，每题一张卡片。</p>'+
+    '<label class="setting">题目顺序<select onchange="startCards(this.value===\'random\')">'+
+    '<option value="original">题库原序</option><option value="random" '+(s.random?'selected':'')+'>随机顺序</option></select></label>'+
+    '<label class="setting" for="cardJump">跳至本轮第几题</label><div class="line"><input id="cardJump" type="number" required min="1" max="'+total+'" value="'+pos+'">'+
+    button('跳转','jumpCard()')+'</div><div class="card-record">'+reviewCounts(id)+
+    button(s.recorded[id]?'已记录':'仍然答错','markAgain()','',!!s.recorded[id])+'</div>';
+  layout(content,side);
+}
+function showRanking(){
+  if(state.cards)state.cards.active=false;
+  state.review=null;
+  go(2);
+}
+function showCards(){
+  if(!wrongIds().length)return;
+  if(!state.cards){startCards(false);return}
+  state.review=null;
+  state.cards.active=true;
+  go(2);
+}
+function startCards(random){
+  const list=wrongIds();
+  if(!list.length){showRanking();return}
+  state.review=null;
+  state.cards={active:true,order:random?shuffle(list):list,index:0,random,recorded:{}};
+  go(2);
+}
+function stepCard(delta){
+  const s=state.cards;
+  s.index=Math.max(0,Math.min(s.order.length,s.index+delta));
+  render();window.scrollTo(0,0);
+}
+function jumpCard(){
+  const input=$('cardJump');
+  if(input.reportValidity())stepCard(input.valueAsNumber-1-state.cards.index);
+}
+function reviewContent(q){
+  return '<h2>'+esc(q.q)+'</h2>'+markedOptions(q)+(q.note?'<p class="note">'+esc(q.note)+'</p>':'');
+}
+function reviewCounts(id){
+  return '<p>累计错误 '+state.wrong[id]+' 次<br>二次错误 '+(state.second?.[id]||0)+' 次</p>';
+}
 function review(list){
+  if(state.cards)state.cards.active=false;
   state.review={order:list,index:0,marked:false};
   openReview()
 }
@@ -213,9 +297,14 @@ function openReview(){
   render();window.scrollTo(0,0)
 }
 function markAgain(){
-  const s=state.review;if(s.marked)return;
-  const id=s.order[s.index];addSecond(id);state.wrong[id]=(state.wrong[id]||0)+1;
-  s.marked=true;render()
+  const cards=state.cards?.active;
+  const s=cards?state.cards:state.review;
+  if(!s||s.index>=s.order.length)return;
+  const id=s.order[s.index];
+  if(cards?s.recorded[id]:s.marked)return;
+  if(cards)s.recorded[id]=true;
+  else s.marked=true;
+  addSecond(id);state.wrong[id]=(state.wrong[id]||0)+1;render()
 }
 function advanceReview(){
   const s=state.review;
@@ -226,16 +315,16 @@ function reviewCard(){
   const s=state.review,id=s.order[s.index],q=bank[id];
   if(!q||s.done){state.review=null;ranking();return}
   state.viewed??={};state.viewed[id]=true;
-  layout('<span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span><h2>'+esc(q.q)+'</h2>'+markedOptions(q)+(q.note?'<p class="note">'+esc(q.note)+'</p>':'')+
+  layout('<span class="tag">'+types[q.t]+' · 原题 '+q.n+'</span>'+reviewContent(q)+
     '<div class="actions">'+button(s.marked?'已记录':'仍然答错','markAgain()','',s.marked)+button(s.index+1<s.order.length?'下一题':'返回排行榜','advanceReview()','primary')+'</div>',
-    '<h3>复习记录</h3><p>累计错误 '+state.wrong[id]+' 次<br>二次错误 '+(state.second?.[id]||0)+' 次</p>'+button('返回列表','leave()'))
+    '<h3>复习记录</h3>'+reviewCounts(id)+button('返回列表','leave()'))
 }
 function ranking(){
   const list=ranked(),total=Object.values(state.second||{}).reduce((a,b)=>a+b,0);
-  let html='<h3>错题排行榜</h3>';
+  let html='<h3>错题排行榜 · '+list.length+' 题</h3>';
   if(!list.length)html+='<p class="muted">目前还没有错题。</p>'+button('去测验','go(1)','primary');
   else html+=list.map((id,j)=>button('<b>'+(j+1)+'</b><span><small>'+types[bank[id].t]+' · 原题 '+bank[id].n+'</small><br>'+esc(bank[id].q)+'<br><small>累计错误 '+state.wrong[id]+' 次 · 二次错误 '+(state.second?.[id]||0)+' 次</small></span>','review(['+id+'])','rank')).join('');
-  layout(html,'<h3>二次错误 · '+total+' 次</h3><p class="muted">查看过答案后，测验再答错或手动点“仍然答错”，均计一次。</p>'+button('依次查看答案','review(ranked())','primary',!list.length))
+  layout(html,'<h3>二次错误 · '+total+' 次</h3><p class="muted">查看过答案后，测验再答错或手动点“仍然答错”，均计一次。</p>'+button('按排名依次查看','review(ranked())','primary',!list.length))
 }
 // Save locally before each background request. An immutable outgoing request can
 // be replayed with the same ID even if the server reply was lost.
@@ -273,7 +362,7 @@ function schedule(delay){clearTimeout(timer);timer=setTimeout(sync,delay)}
 function draw(){painting=true;try{render()}finally{painting=false}}
 function merge(previous,local,cloud){
   const merged=clone(cloud||initial);
-  for(const field of ['mode','study','quiz','review','config']){
+  for(const field of ['mode','study','quiz','review','cards','config']){
     if(!equal(previous[field],local[field]))merged[field]=clone(local[field]);
   }
   for(const field of ['wrong','second']){
