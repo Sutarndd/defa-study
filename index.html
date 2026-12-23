@@ -106,6 +106,16 @@ function matchesMultiFilter(q){
 function setup(){const c=state.config;layout('<div class="setup"><h3>开始一轮测验</h3><label class="setting">练习范围<select onchange="state.config.type=this.value;render()">'+['全部题型',...types].map((v,i)=>{const k=i===0?'all':String(i-1);return '<option value="'+k+'" '+(c.type===k?'selected':'')+'>'+v+'</option>'}).join('')+'</select></label>'+(c.type==='1'?chk('只练有 2 或 3 个正确选项的题（排除全选）',c.partialMulti,'state.config.partialMulti=this.checked;render()'):'')+chk('随机题序',c.random,'state.config.random=this.checked;save()')+chk('打乱选项顺序',c.mix,'state.config.mix=this.checked;save()')+button('开始测验','startQuiz()','primary')+'</div>',bankInfo())}
 function bankInfo(){return '<h3>题库概览</h3>'+types.map((t,i)=>'<div class="line"><span>'+t+'</span><b>'+bank.filter(q=>q.t===i).length+' 题</b></div>').join('')}
 function session(order,mix){return {order,index:0,mix,opts:[],selected:[],graded:false,right:0,done:false}}
+function retryWrong(){
+  const order=wrongIds();
+  if(!order.length)return;
+  if(state.quiz && !state.quiz.done && !confirm('开始错题重做会替换当前未完成的测验，确定继续吗？'))return;
+  state.review=null;
+  if(state.cards)state.cards.active=false;
+  state.quiz=session(state.config.random?shuffle(order):order,state.config.mix);
+  state.quiz.retry=true;
+  go(1);
+}
 function startQuiz(){const c=state.config,order=ids.filter(i=>c.type==='all'||(bank[i].t===Number(c.type)&&(c.type!=='1'||!c.partialMulti||matchesMultiFilter(bank[i]))));state.quiz=session(c.random?shuffle(order):order,c.mix);render()}
 function current(){return state.mode===1?state.quiz:state.review}
 // Retain the original question IDs for navigation, grading and synced progress.
@@ -213,12 +223,12 @@ else{body+=s.opts.map((i,j)=>{const selected=s.selected.includes(i),good=q.a.inc
 if(s.graded)body+='<div role="status"><b>'+((correct(q,s))?'回答正确':'回答错误')+'</b> · 正确答案 '+s.opts.map((v,j)=>q.a.includes(v)?String.fromCharCode(65+j):'').filter(Boolean).join('、')+'</div>';else if(q.t===1)body+='<small>可选择多项，选好后提交。</small>'}
 if(q.note&&(study||s.graded))body+='<p class="note">'+esc(q.note)+'</p>';
 body+='<div class="actions">'+(study?button('上一题','move(-1)','',s.index===0):'<small>本轮答对 '+s.right+' 题</small>')+(study||s.graded?button((study?s.index+1===total:answeredCount(s)===total)?'完成本轮':'下一题 →','move(1)','primary'):q.t===1?button('提交答案','grade()','primary',!s.selected.length):'')+'</div>';
-let side=study?'<h3>学习设置</h3><label class="setting">题目顺序<select onchange="studyOrder(this.value===\'random\')"><option>题库原序</option><option value="random" '+(s.random?'selected':'')+'>随机顺序</option></select></label>'+chk('显示错误选项',s.show,'state.study.show=this.checked;render()')+'<label class="setting">跳至本轮第几题<div class="line"><input id="jump" type="number" required min="1" max="'+total+'" value="'+(s.index+1)+'" style="width:85px"><button onclick="jumpTo()">跳转</button></div></label>':'<h3>'+(rev?'错题重练':'本轮测验')+'</h3><p class="muted">共 '+total+' 题 · '+(s.mix?'选项乱序':'选项原序')+'</p>'+quizControls(s);
+let side=study?'<h3>学习设置</h3><label class="setting">题目顺序<select onchange="studyOrder(this.value===\'random\')"><option>题库原序</option><option value="random" '+(s.random?'selected':'')+'>随机顺序</option></select></label>'+chk('显示错误选项',s.show,'state.study.show=this.checked;render()')+'<label class="setting">跳至本轮第几题<div class="line"><input id="jump" type="number" required min="1" max="'+total+'" value="'+(s.index+1)+'" style="width:85px"><button onclick="jumpTo()">跳转</button></div></label>':'<h3>'+(rev||s.retry?'错题重做':'本轮测验')+'</h3><p class="muted">共 '+total+' 题 · '+(s.mix?'选项乱序':'选项原序')+'</p>'+quizControls(s);
 layout(body,side+'<div class="saved">所有访问者共用一份进度</div>')}
 function jumpTo(){const n=Number($('jump').value);if(Number.isInteger(n)&&n>=1&&n<=state.study.order.length){state.study.index=n-1;render();window.scrollTo(0,0)}else $('jump').reportValidity()}
 function correct(q,s){return s.selected.length===q.a.length&&q.a.every(i=>s.selected.includes(i))}
 function pick(i){const s=current();if(s.graded)return;const q=bank[s.order[s.index]];if(q.t===1){s.selected=s.selected.includes(i)?s.selected.filter(v=>v!==i):[...s.selected,i];render()}else{s.selected=[i];grade()}}
-function grade(){const s=current();if(s.graded||!s.selected.length)return;const id=s.order[s.index];s.graded=true;if(correct(bank[id],s))s.right++;else {state.wrong[id]=(state.wrong[id]||0)+1;if(state.viewed?.[id])addSecond(id)}render()}
+function grade(){const s=current();if(s.graded||!s.selected.length)return;const id=s.order[s.index];s.graded=true;if(correct(bank[id],s))s.right++;else {state.wrong[id]=(state.wrong[id]||0)+1;if(s.retry||state.viewed?.[id])addSecond(id)}render()}
 function wrongIds(){return ids.filter(id=>state.wrong[id]>0)}
 function ranked(){return wrongIds().sort((a,b)=>state.wrong[b]-state.wrong[a]||a-b)}
 function ensureQuiz(s){
@@ -375,7 +385,7 @@ function ranking(){
   let html='<h3>错题排行榜 · '+list.length+' 题</h3>';
   if(!list.length)html+='<p class="muted">目前还没有错题。</p>'+button('去测验','go(1)','primary');
   else html+=list.map((id,j)=>button('<b>'+(j+1)+'</b><span><small>'+types[bank[id].t]+' · 原题 '+bank[id].n+'</small><br>'+esc(bank[id].q)+'<br><small>累计错误 '+state.wrong[id]+' 次 · 二次错误 '+(state.second?.[id]||0)+' 次</small></span>','review(['+id+'])','rank')).join('');
-  layout(html,'<h3>二次错误 · '+total+' 次</h3><p class="muted">查看过答案后，测验再答错或手动点“仍然答错”，均计一次。</p>'+button('按排名依次查看','review(ranked())','primary',!list.length))
+  layout(html,'<h3>二次错误 · '+total+' 次</h3>'+button('重做错题','retryWrong()','primary',!list.length)+'<p class="muted">查看过答案后，测验再答错或手动点“仍然答错”，均计一次。</p>'+button('按排名依次查看','review(ranked())','primary',!list.length))
 }
 // Save locally before each background request. An immutable outgoing request can
 // be replayed with the same ID even if the server reply was lost.
